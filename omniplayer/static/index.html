@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OmniPlayer TV - Smart TV Guide & Media</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="js/hls.min.js"></script>
+</head>
+<body>
+  <!-- Smart TV Top App Bar -->
+  <header>
+    <div class="brand" id="brand-home">
+      <div class="brand-icon">▶</div>
+      <div class="brand-text">
+        <span>OmniPlayer</span>
+        <span class="tv-badge">TV</span>
+      </div>
+    </div>
+
+    <!-- Main Navigation (TV Guide, Theater Screen, Settings, Video Doctor) -->
+    <div class="nav-tabs">
+      <button id="nav-guide" class="tab-btn active" title="TV Guide & Channels">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="15" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/></svg>
+        <span>TV Guide</span>
+      </button>
+
+      <button id="nav-theater" class="tab-btn" title="Full Theater Screen View">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="m10 8 6 4-6 4V8z"/></svg>
+        <span>Theater Screen</span>
+      </button>
+
+      <button id="nav-settings" class="tab-btn" title="TV & Stream Settings">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Settings</span>
+      </button>
+
+      <button id="nav-repair" class="tab-btn" title="Video Doctor & Repair Tool">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        <span>Video Doctor</span>
+      </button>
+    </div>
+
+    <!-- Quick TV Actions -->
+    <div class="top-actions">
+      <button id="btn-surprise" class="btn-action" title="Pick a random channel to watch!">
+        <span>🎲</span>
+        <span>Surprise Me</span>
+      </button>
+
+      <button id="btn-open-file" class="ctrl-btn" title="Open Local Video File">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      </button>
+
+      <button id="btn-import-m3u" class="ctrl-btn" title="Import Custom M3U Playlist">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <div class="main-container">
+    <!-- VIEW 1: SMART TV SPLIT GUIDE (Player + Cards Guide) -->
+    <div id="view-guide" class="tv-layout">
+      <!-- Player Column -->
+      <div id="player-column" class="player-column">
+        <div class="video-wrapper">
+          <video id="main-video" playsinline></video>
+
+          <!-- On-screen Quick Surfer Flippers (TV Remote Left / Right) -->
+          <button id="btn-prev-channel" class="quick-flipper left" title="Previous Channel (◀)">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="3"/></svg>
+          </button>
+          <button id="btn-next-channel" class="quick-flipper right" title="Next Channel (▶)">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="3"/></svg>
+          </button>
+
+          <!-- Now Playing Floating Banner -->
+          <div id="now-playing-banner" class="now-playing-banner" style="display:none;">
+            <div id="banner-logo" class="banner-logo">
+              <span style="font-size:22px;">📺</span>
+            </div>
+            <div class="banner-meta">
+              <div id="banner-title" class="banner-title">Channel Title</div>
+              <div class="banner-sub">
+                <span class="live-pill"><span class="pulse-dot"></span> LIVE</span>
+                <span id="banner-country" class="country-pill">🇮🇳 India</span>
+                <span id="banner-category" class="category-pill">Category</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Empty State -->
+          <div id="empty-player-state" class="empty-player-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="2" y="7" width="20" height="15" rx="2" ry="2"/>
+              <polyline points="17 2 12 7 7 2"/>
+            </svg>
+            <div>
+              <strong style="font-size:20px; color:#fff;">Welcome to OmniPlayer TV</strong>
+              <p style="margin-top:6px; font-size:14px; color:var(--text-muted);">Choose any channel from the TV guide on the right to start watching live.</p>
+              <div style="margin-top:16px; display:flex; gap:12px; justify-content:center;">
+                <button id="btn-empty-play" class="btn-action" style="padding:10px 22px; font-size:14px;">
+                  ▶ Watch Colors Cineplex
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Channel Loading State -->
+          <div id="player-loading-state" class="player-loading-state" style="display:none;">
+            <div class="tv-spinner"></div>
+            <div id="loading-channel-name" style="font-size:18px; font-weight:700; color:#fff; margin-top:16px;">Connecting to Live Channel...</div>
+            <div style="font-size:13px; color:var(--text-muted); margin-top:6px;">Tuning stream and optimizing connection...</div>
+          </div>
+
+          <!-- Channel Error / Offline State -->
+          <div id="player-error-state" class="player-error-state" style="display:none;">
+            <div style="font-size:48px; margin-bottom:12px;">📡</div>
+            <strong id="error-channel-name" style="font-size:18px; color:#fff;">Channel Broadcast Offline</strong>
+            <p style="font-size:13px; color:var(--text-muted); margin: 6px 0 16px; max-width:340px;">The broadcast server for this channel is temporarily unresponsive. You can skip to the next channel or try reconnecting.</p>
+            <div style="display:flex; gap:12px;">
+              <button id="btn-next-on-error" class="btn-action" style="padding:10px 22px; font-size:13px;">▶ Next Channel</button>
+              <button id="btn-retry-channel" class="btn-action" style="background:var(--bg-card); border:1px solid var(--border); padding:10px 22px; font-size:13px;">↺ Retry</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Player Controls Bar -->
+        <div class="controls-bar">
+          <div class="timeline-container">
+            <input type="range" id="seek-bar" class="seek-bar" min="0" max="100" value="0" step="0.1" />
+            <div id="time-display" class="time-display">LIVE</div>
+          </div>
+
+          <div class="buttons-row">
+            <div class="left-ctrls">
+              <button id="btn-play" class="ctrl-btn play-main-btn" title="Play/Pause">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <polygon points="5 3 19 12 5 21 5 3"/>
+                </svg>
+              </button>
+
+              <button id="btn-surf-prev" class="ctrl-btn" title="Previous Channel">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="3"/></svg>
+              </button>
+
+              <button id="btn-surf-next" class="ctrl-btn" title="Next Channel">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="3"/></svg>
+              </button>
+
+              <div class="volume-container">
+                <button id="btn-mute" class="ctrl-btn" title="Mute/Unmute">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                  </svg>
+                </button>
+                <input type="range" id="volume-slider" class="volume-slider" min="0" max="1" step="0.05" value="1" />
+              </div>
+            </div>
+
+            <div class="right-ctrls">
+              <button id="btn-pip" class="ctrl-btn" title="Picture-in-Picture">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="2" y="4" width="20" height="16" rx="2"/>
+                  <rect x="12" y="10" width="8" height="6" rx="1"/>
+                </svg>
+              </button>
+
+              <button id="btn-fullscreen" class="ctrl-btn" title="Fullscreen (F)">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Smart TV Channel Guide Cards -->
+      <div id="channel-guide-column" class="channel-guide-column">
+        <div class="guide-header">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="text" id="channel-search" placeholder="Search channels (Colors, Aaj Tak, NDTV, 9XM, Movies...)" />
+          </div>
+
+          <!-- Category Chips with Live Counts -->
+          <div id="categories-scroll" class="categories-scroll"></div>
+        </div>
+
+        <!-- Visual TV Cards Grid -->
+        <div id="channels-grid" class="channels-grid"></div>
+      </div>
+    </div>
+
+    <!-- VIEW 2: SETTINGS PANE -->
+    <div id="view-settings" class="settings-pane" style="display:none;">
+      <div class="settings-container">
+        <div class="settings-header">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <h2>Smart TV & Playback Settings</h2>
+        </div>
+
+        <div class="settings-grid">
+          <!-- TV Connection Card -->
+          <div class="settings-card">
+            <div class="settings-card-title">📡 Smart TV Connection Info</div>
+            <p style="font-size:13px; color:var(--text-muted); margin: 6px 0 14px;">Open this address in any TV web browser on your home Wi-Fi network:</p>
+            <div class="ip-box">
+              <span id="settings-lan-url">http://192.168.0.103:8765</span>
+              <button id="btn-copy-ip" class="btn-action" style="padding:6px 14px; font-size:12px;">Copy URL</button>
+            </div>
+          </div>
+
+          <!-- Video Aspect Ratio Card -->
+          <div class="settings-card">
+            <div class="settings-card-title">📐 Screen Aspect Ratio</div>
+            <p style="font-size:13px; color:var(--text-muted); margin: 6px 0 14px;">Adjust display scaling for TV and ultra-wide screens:</p>
+            <div style="display:flex; gap:10px;">
+              <button class="ratio-btn active" data-fit="contain">Contain (16:9 Standard)</button>
+              <button class="ratio-btn" data-fit="cover">Fill Screen (Zoom)</button>
+              <button class="ratio-btn" data-fit="fill">Stretch to Edge</button>
+            </div>
+          </div>
+
+          <!-- GitHub Channel Repositories -->
+          <div class="settings-card">
+            <div class="settings-card-title">⚡ Extra Channels from GitHub</div>
+            <p style="font-size:13px; color:var(--text-muted); margin: 6px 0 14px;">Load live free-to-air playlists directly from popular open-source repositories:</p>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <button id="btn-load-freetv" class="btn-action" style="background:#4f46e5; justify-content:center;">
+                Load Free-TV Worldwide HD Channels (1,000+)
+              </button>
+              <button id="btn-load-all-india" class="btn-action" style="background:#059669; justify-content:center;">
+                Sync Full India Repository (870+ Channels)
+              </button>
+            </div>
+          </div>
+
+          <!-- Power & App Control -->
+          <div class="settings-card">
+            <div class="settings-card-title">⏻ Power & App Control</div>
+            <p style="font-size:13px; color:var(--text-muted); margin: 6px 0 14px;">Completely close OmniPlayer and stop background services:</p>
+            <button id="btn-quit-app" class="btn-action" style="background:#dc2626; justify-content:center;">
+              ⏻ Exit OmniPlayer
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 3: VIDEO DOCTOR & REPAIR PANE -->
+    <div id="view-repair" class="repair-pane" style="display:none;">
+      <div class="pane-title" style="font-size:22px; font-weight:800; display:flex; align-items:center; gap:10px;">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+        </svg>
+        Video Doctor & File Repair Studio
+      </div>
+      <p style="color:var(--text-muted); font-size:14px; margin-top:-6px;">
+        Diagnose broken containers, recover missing <code>moov</code> atoms from interrupted recordings, rebuild corrupted index tables, and fix unplayable files with zero quality loss.
+      </p>
+
+      <div id="repair-dropzone" class="dropzone">
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <div>
+          <strong style="font-size:16px; color:#fff;">Click or Drop Any Damaged / Corrupted Video Here</strong>
+          <div style="font-size:13px; color:var(--text-muted); margin-top:4px;">Supports MP4, MKV, AVI, MOV, TS, WebM</div>
+        </div>
+      </div>
+
+      <div id="repair-report" class="diagnostic-card" style="display:none;"></div>
+      <div id="repair-progress" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Import M3U -->
+  <div id="m3u-modal" class="modal-overlay">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center; font-weight:700; font-size:18px;">
+        <span>Import Custom IPTV Playlist</span>
+        <button id="btn-close-m3u" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:18px;">✕</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label style="font-size:12px; color:var(--text-muted);">M3U Playlist URL</label>
+          <input type="text" id="m3u-url-input" style="width:100%; background:var(--bg-card); border:1px solid var(--border); border-radius:8px; padding:10px; color:#fff; font-size:13px; margin-top:4px;" placeholder="https://iptv-org.github.io/iptv/countries/in.m3u" />
+        </div>
+        <div>
+          <label style="font-size:12px; color:var(--text-muted);">Or Paste Raw M3U Content</label>
+          <textarea id="m3u-raw-input" rows="4" style="width:100%; background:var(--bg-card); border:1px solid var(--border); border-radius:8px; padding:10px; color:#fff; font-size:13px; margin-top:4px;" placeholder="#EXTM3U..."></textarea>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:8px;">
+        <button id="btn-submit-m3u" class="btn-action">Import Channels</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/player.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

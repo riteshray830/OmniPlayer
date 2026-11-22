@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.log
+venv/
+env/
+.env
+
+# Flutter & Dart
+.dart_tool/
+omniplayer_tv/.dart_tool/
+omniplayer_tv/build/
+omniplayer_tv/.idea/
+omniplayer_tv/android/.gradle/
+omniplayer_tv/android/local.properties
+omniplayer_tv/android/app/build/
+*.iml
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# System & OS
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -8,6 +8,40 @@ document.addEventListener("DOMContentLoaded", () => {
   let currentGroup = "All";
   let activeChannelIndex = -1;
   let currentFilePath = null;
+  let kidsMode = localStorage.getItem("omniplayer_kids_mode") === "true";
+  let favorites = new Set(JSON.parse(localStorage.getItem("omniplayer_favorites") || "[]"));
+
+  function stripEmojis(str) {
+    return String(str ?? "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F1E6}-\u{1F1FF}]/gu, "").trim();
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? "").replace(/[&<>"']/g, (ch) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    }[ch]));
+  }
+
+  function showToast(message, type = "info") {
+    const container = document.getElementById("toast-container");
+    if (!container) return;
+    const toast = document.createElement("div");
+    toast.className = `toast ${type}`;
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = "0";
+      toast.style.transition = "opacity 0.25s ease";
+      setTimeout(() => toast.remove(), 260);
+    }, 3200);
+  }
+
+  function saveFavorites() {
+    localStorage.setItem("omniplayer_favorites", JSON.stringify([...favorites]));
+  }
 
   // DOM Elements
   const playBtn = document.getElementById("btn-play");
@@ -102,11 +136,53 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   const btnCopyIp = document.getElementById("btn-copy-ip");
-  if (btnCopyIp) {
+  const settingsLanUrl = document.getElementById("settings-lan-url");
+  const settingsLanQr = document.getElementById("settings-lan-qr");
+
+  async function loadNetworkInfo() {
+    if (!settingsLanUrl) return;
+    try {
+      const res = await fetch("/api/network");
+      const data = await res.json();
+      settingsLanUrl.textContent = data.lan_url || window.location.origin;
+      if (settingsLanQr) {
+        settingsLanQr.src = `/api/network/qr?t=${Date.now()}`;
+      }
+    } catch (_) {
+      settingsLanUrl.textContent = window.location.origin;
+    }
+  }
+
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise((resolve, reject) => {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        resolve();
+      } catch (err) {
+        reject(err);
+      } finally {
+        document.body.removeChild(ta);
+      }
+    });
+  }
+
+  if (btnCopyIp && settingsLanUrl) {
     btnCopyIp.addEventListener("click", () => {
-      const urlText = document.getElementById("settings-lan-url").innerText;
-      navigator.clipboard.writeText(urlText).then(() => {
+      const urlText = settingsLanUrl.innerText.trim();
+      copyTextToClipboard(urlText).then(() => {
         btnCopyIp.innerText = "Copied!";
+        setTimeout(() => { btnCopyIp.innerText = "Copy URL"; }, 2000);
+      }).catch(() => {
+        btnCopyIp.innerText = "Copy failed";
         setTimeout(() => { btnCopyIp.innerText = "Copy URL"; }, 2000);
       });
     });
@@ -119,12 +195,12 @@ document.addEventListener("DOMContentLoaded", () => {
       try {
         const res = await fetch("/api/channels/load-github-repo?preset=freetv", { method: "POST" });
         const data = await res.json();
-        alert(`Success! Loaded ${data.channels_added} channels from Free-TV.`);
+        showToast(`Loaded ${data.channels_added} channels from Free-TV`, "success");
         await loadChannels();
       } catch (e) {
-        alert("Failed to load: " + e.message);
+        showToast("Failed to load: " + e.message, "error");
       } finally {
-        btnLoadFreeTv.innerText = "Load Free-TV Worldwide HD Channels (1,000+)";
+        btnLoadFreeTv.innerText = "Load Free-TV Worldwide HD";
       }
     });
   }
@@ -136,13 +212,26 @@ document.addEventListener("DOMContentLoaded", () => {
       try {
         const res = await fetch("/api/channels/load-github-repo?preset=iptv_org_india", { method: "POST" });
         const data = await res.json();
-        alert(`Success! Synced ${data.channels_added} channels from India repository.`);
+        showToast(`Synced ${data.channels_added} channels from India repository`, "success");
         await loadChannels();
       } catch (e) {
-        alert("Failed to load: " + e.message);
+        showToast("Failed to load: " + e.message, "error");
       } finally {
-        btnLoadAllIndia.innerText = "Sync Full India Repository (870+ Channels)";
+        btnLoadAllIndia.innerText = "Sync India Repository";
       }
+    });
+  }
+
+  const toggleKidsMode = document.getElementById("toggle-kids-mode");
+  if (toggleKidsMode) {
+    toggleKidsMode.checked = kidsMode;
+    toggleKidsMode.addEventListener("change", async () => {
+      kidsMode = toggleKidsMode.checked;
+      localStorage.setItem("omniplayer_kids_mode", String(kidsMode));
+      currentGroup = "All";
+      renderLimit = 80;
+      await loadChannels();
+      showToast(kidsMode ? "Kids Safe Mode enabled" : "Kids Safe Mode disabled", "info");
     });
   }
 
@@ -161,12 +250,12 @@ document.addEventListener("DOMContentLoaded", () => {
   // ================= PLAYER CALLBACKS =================
   player.callbacks.onStateChange = (state) => {
     if (state === "playing") {
-      playBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`;
+      playBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`;
       emptyState.style.display = "none";
       if (playerLoadingState) playerLoadingState.style.display = "none";
       if (playerErrorState) playerErrorState.style.display = "none";
     } else {
-      playBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>`;
+      playBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
     }
   };
 
@@ -194,8 +283,8 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       if (playerErrorState) playerErrorState.style.display = "flex";
       const chName = (displayedChannels[activeChannelIndex]?.name) || "Channel";
-      if (errorChannelName) errorChannelName.textContent = `${chName} is Offline`;
-      bannerCountry.textContent = "⚠️ Stream Offline";
+      if (errorChannelName) errorChannelName.textContent = `${chName} is offline`;
+      bannerCountry.textContent = "Offline";
     }
   };
 
@@ -327,19 +416,50 @@ document.addEventListener("DOMContentLoaded", () => {
         e.preventDefault();
         player.toggleMute();
         break;
+      case "KeyT":
+        e.preventDefault();
+        switchView(document.body.classList.contains("theater-active") ? "guide" : "theater");
+        break;
+      case "Escape":
+        if (m3uModal.classList.contains("visible")) {
+          m3uModal.classList.remove("visible");
+        } else if (document.body.classList.contains("theater-active")) {
+          switchView("guide");
+        }
+        break;
     }
   });
+
+  // Auto-hide Now Playing banner after brief inactivity
+  const playerColumn = document.getElementById("player-column");
+  let idleTimer = null;
+  function wakePlayerUi() {
+    if (!playerColumn) return;
+    playerColumn.classList.remove("idle-ui");
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (!videoEl.paused && !currentFilePath) {
+        playerColumn.classList.add("idle-ui");
+      }
+    }, 3500);
+  }
+  if (playerColumn) {
+    playerColumn.addEventListener("mousemove", wakePlayerUi);
+    playerColumn.addEventListener("touchstart", wakePlayerUi, { passive: true });
+  }
 
   // ================= LOAD & RENDER CHANNELS =================
   async function loadChannels() {
     try {
-      const res = await fetch("/api/channels");
+      const res = await fetch(kidsMode ? "/api/channels?kids=true" : "/api/channels");
       const data = await res.json();
       channelsData = data.channels || [];
-      renderCategories(data.categories || ["All"]);
+      const cats = data.categories || ["All"];
+      renderCategories(["All", "Favorites", ...cats.filter(c => c !== "All")]);
       renderChannelsGrid();
     } catch (err) {
       console.error("Failed to load channels:", err);
+      showToast("Could not load channels", "error");
     }
   }
 
@@ -350,14 +470,16 @@ document.addEventListener("DOMContentLoaded", () => {
       chip.tabIndex = 0;
       chip.className = `cat-chip ${cat.toLowerCase() === currentGroup.toLowerCase() ? "active" : ""}`;
       
-      let count = "";
+      let count = 0;
       if (cat === "All") {
-        count = ` (${channelsData.length})`;
+        count = channelsData.length;
+      } else if (cat === "Favorites") {
+        count = channelsData.filter(ch => favorites.has(ch.url)).length;
       } else {
-        const cLen = channelsData.filter(ch => ch.group.toLowerCase() === cat.toLowerCase()).length;
-        count = ` (${cLen})`;
+        count = channelsData.filter(ch => ch.group.toLowerCase() === cat.toLowerCase()).length;
       }
-      chip.textContent = cat + count;
+      const labelText = stripEmojis(cat) || cat;
+      chip.innerHTML = `<span>${escapeHtml(labelText)}</span><span class="cat-count">${count.toLocaleString()}</span>`;
 
       const selectCat = () => {
         currentGroup = cat;
@@ -386,17 +508,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const query = searchInput.value.trim().toLowerCase();
 
     displayedChannels = channelsData.filter((ch) => {
-      const matchGroup = currentGroup === "All" || ch.group.toLowerCase() === currentGroup.toLowerCase();
+      const matchGroup =
+        currentGroup === "All" ||
+        (currentGroup === "Favorites" ? favorites.has(ch.url) : ch.group.toLowerCase() === currentGroup.toLowerCase());
       const matchQuery = !query || ch.name.toLowerCase().includes(query) || ch.group.toLowerCase().includes(query) || (ch.country && ch.country.toLowerCase().includes(query));
       return matchGroup && matchQuery;
     });
 
     if (displayedChannels.length === 0) {
       channelsGrid.innerHTML = `
-        <div style="grid-column: 1/-1; text-align:center; padding: 40px; color: var(--text-muted);">
-          <div style="font-size:36px; margin-bottom:10px;">🔍</div>
-          <strong>No channels found</strong>
-          <p style="font-size:13px; margin-top:4px;">Try selecting another category or clear search</p>
+        <div class="empty-grid-state">
+          <div>No channels found</div>
+          <p>Select another category or clear search</p>
         </div>
       `;
       return;
@@ -410,31 +533,52 @@ document.addEventListener("DOMContentLoaded", () => {
       card.className = `channel-card ${idx === activeChannelIndex ? "active" : ""}`;
       card.id = `channel-card-${idx}`;
 
-      const initials = (ch.name || "TV").substring(0, 2).toUpperCase();
+      const initials = escapeHtml((ch.name || "TV").substring(0, 2).toUpperCase());
+      const safeName = escapeHtml(ch.name);
+      const safeGroup = escapeHtml(stripEmojis(ch.group) || ch.group);
+      const safeLogo = escapeHtml(ch.logo);
+      const isFav = favorites.has(ch.url);
       let logoImg;
       if (ch.logo && ch.logo.startsWith("http")) {
-        logoImg = `<img src="${ch.logo}" alt="${ch.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+        logoImg = `<img src="${safeLogo}" alt="${safeName}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
                    <div class="card-logo-fallback" style="display:none;">${initials}</div>`;
       } else {
         logoImg = `<div class="card-logo-fallback">${initials}</div>`;
       }
 
-      const countryLabel = ch.country || "🇮🇳 India";
+      const countryLabel = escapeHtml(stripEmojis(ch.country || "India") || "India");
 
-      // Card structure with prominent Channel Name and Country
       card.innerHTML = `
         <div class="card-thumb">
+          <button class="card-fav-btn ${isFav ? "is-fav" : ""}" type="button" title="${isFav ? "Remove favorite" : "Add favorite"}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="${isFav ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </button>
           ${logoImg}
-          <div class="card-badge-live">LIVE</div>
         </div>
         <div class="card-details">
-          <div class="card-title" title="${ch.name}">${ch.name}</div>
+          <div class="card-title" title="${safeName}">${safeName}</div>
           <div class="card-sub-info">
             <span class="card-country">${countryLabel}</span>
-            <span class="card-category">${ch.group}</span>
+            <span class="card-category">${safeGroup}</span>
           </div>
         </div>
       `;
+
+      const favBtn = card.querySelector(".card-fav-btn");
+      favBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (favorites.has(ch.url)) {
+          favorites.delete(ch.url);
+          showToast(`Removed ${ch.name} from Favorites`, "info");
+        } else {
+          favorites.add(ch.url);
+          showToast(`Added ${ch.name} to Favorites`, "success");
+        }
+        saveFavorites();
+        const cats = [...new Set(channelsData.map(c => c.group))];
+        renderCategories(["All", "Favorites", ...cats]);
+        renderChannelsGrid();
+      });
 
       card.addEventListener("click", () => {
         playChannelByIndex(idx);
@@ -452,13 +596,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (displayedChannels.length > renderLimit) {
       const loadMoreContainer = document.createElement("div");
-      loadMoreContainer.style.cssText = "grid-column: 1/-1; display:flex; justify-content:center; padding: 20px 0;";
+      loadMoreContainer.className = "load-more-row";
       const loadMoreBtn = document.createElement("button");
-      loadMoreBtn.className = "btn-action";
-      loadMoreBtn.style.padding = "12px 28px";
-      loadMoreBtn.style.fontSize = "14px";
+      loadMoreBtn.type = "button";
+      loadMoreBtn.className = "btn-secondary";
       const remaining = displayedChannels.length - renderLimit;
-      loadMoreBtn.innerText = `+ Load More Channels (${remaining} more)`;
+      loadMoreBtn.innerText = `Load more (${remaining.toLocaleString()} remaining)`;
       loadMoreBtn.addEventListener("click", () => {
         renderLimit += 80;
         renderChannelsGrid();
@@ -490,22 +633,36 @@ document.addEventListener("DOMContentLoaded", () => {
     // Update banner with channel name, country, and category
     nowPlayingBanner.style.display = "flex";
     bannerTitle.textContent = ch.name;
-    bannerCountry.textContent = ch.country || "🇮🇳 India";
-    bannerCategory.textContent = ch.group;
+    bannerCountry.textContent = stripEmojis(ch.country || "India") || "India";
+    bannerCategory.textContent = stripEmojis(ch.group) || ch.group;
     if (ch.logo && ch.logo.startsWith("http")) {
-      bannerLogo.innerHTML = `<img src="${ch.logo}" alt="" onerror="this.onerror=null; this.src='https://placehold.co/80x80/1c2230/ffffff?text=TV';"/>`;
+      bannerLogo.innerHTML = `<img src="${escapeHtml(ch.logo)}" alt="" onerror="this.style.display='none';"/>`;
     } else {
-      bannerLogo.innerHTML = `<span style="font-size:20px;">📺</span>`;
+      bannerLogo.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>`;
     }
 
     currentFilePath = null;
+    wakePlayerUi();
     player.loadSource(ch.url, true, ch.name);
   }
 
+  const btnClearSearch = document.getElementById("btn-clear-search");
   searchInput.addEventListener("input", () => {
     renderLimit = 80;
+    if (btnClearSearch) {
+      btnClearSearch.style.display = searchInput.value ? "flex" : "none";
+    }
     renderChannelsGrid();
   });
+  if (btnClearSearch) {
+    btnClearSearch.addEventListener("click", () => {
+      searchInput.value = "";
+      btnClearSearch.style.display = "none";
+      renderLimit = 80;
+      renderChannelsGrid();
+      searchInput.focus();
+    });
+  }
 
   // ================= OPEN LOCAL VIDEO =================
   btnOpenFile.addEventListener("click", async () => {
@@ -528,9 +685,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const fileName = filePath.split(/[\\/]/).pop();
     nowPlayingBanner.style.display = "flex";
     bannerTitle.textContent = fileName;
-    bannerCountry.textContent = "📁 Local";
-    bannerCategory.textContent = "Video File";
-    bannerLogo.innerHTML = `<span style="font-size:20px;">🎬</span>`;
+    bannerCountry.textContent = "Local";
+    bannerCategory.textContent = "File";
+    bannerLogo.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>`;
 
     const streamUrl = `/api/media/stream?path=${encodeURIComponent(filePath)}`;
     player.loadSource(streamUrl, false, fileName);
@@ -559,33 +716,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const banner = document.createElement("div");
     banner.id = "repair-notification";
-    banner.style.cssText = `
-      position: absolute;
-      top: 60px;
-      left: 16px;
-      right: 16px;
-      background: rgba(239, 68, 68, 0.95);
-      backdrop-filter: blur(8px);
-      color: #fff;
-      padding: 12px 18px;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      z-index: 50;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.6);
-    `;
+    banner.className = "repair-notification";
 
     banner.innerHTML = `
       <div>
-        <strong>⚠️ Video Corruption Detected:</strong> ${issueText}
+        <span>Media issue detected: ${escapeHtml(issueText)}</span>
       </div>
-      <div style="display: flex; gap: 8px;">
-        <button id="banner-fix-btn" style="background:#fff; color:#ef4444; border:none; padding:6px 12px; border-radius:6px; font-weight:700; cursor:pointer;">
-          Fix in Video Doctor
-        </button>
-        <button id="banner-close-btn" style="background:transparent; color:#fff; border:1px solid #fff; padding:6px 10px; border-radius:6px; cursor:pointer;">
-          ✕
+      <div class="state-actions">
+        <button id="banner-fix-btn" class="btn-primary" type="button">Open Video Doctor</button>
+        <button id="banner-close-btn" class="icon-btn" type="button" aria-label="Dismiss">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
     `;
@@ -604,14 +744,14 @@ document.addEventListener("DOMContentLoaded", () => {
   async function runFileDiagnosis(filePath) {
     repairDropzone.style.display = "none";
     repairReport.style.display = "flex";
-    repairReport.innerHTML = `<div style="text-align:center; padding:30px;"><div class="pulse-dot" style="width:14px; height:14px; margin:0 auto 10px;"></div>Analyzing media structure and bitstream...</div>`;
+    repairReport.innerHTML = `<div style="text-align:center; padding:24px; color:var(--text-secondary);">Analyzing container structure and streams</div>`;
 
     try {
       const res = await fetch(`/api/media/diagnose?path=${encodeURIComponent(filePath)}`);
       const data = await res.json();
       renderDiagnosisReport(data, filePath);
     } catch (err) {
-      repairReport.innerHTML = `<div style="color:var(--danger)">Diagnosis error: ${err.message}</div>`;
+      repairReport.innerHTML = `<div style="color:var(--negative)">Diagnosis error: ${escapeHtml(err.message)}</div>`;
     }
   }
 
@@ -621,56 +761,49 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let streamsHtml = "";
     (data.streams || []).forEach((s) => {
-      streamsHtml += `<span style="background:var(--bg-card); padding:4px 8px; border-radius:6px; font-size:12px; margin-right:6px;">
-        Stream #${s.index} (${s.type}): ${s.codec} ${s.resolution ? `[${s.resolution}]` : ""}
-      </span>`;
+      streamsHtml += `<span class="stream-chip">#${escapeHtml(s.index)} ${escapeHtml(s.type)} / ${escapeHtml(s.codec)}${s.resolution ? ` (${escapeHtml(s.resolution)})` : ""}</span>`;
     });
 
     let issuesHtml = "";
     if (data.corruptions_found && data.corruptions_found.length > 0) {
       issuesHtml = `
-        <div style="background:rgba(239, 68, 68, 0.1); border-left:3px solid #ef4444; padding:10px 14px; border-radius:4px; font-size:13px; color:#ff9999;">
-          <strong>Detected Issues:</strong>
-          <ul style="margin: 6px 0 0 18px;">
-            ${data.corruptions_found.map((c) => `<li>${c}</li>`).join("")}
+        <div class="issues-box">
+          <div>Detected issues</div>
+          <ul>
+            ${data.corruptions_found.map((c) => `<li>${escapeHtml(c)}</li>`).join("")}
           </ul>
         </div>
       `;
     }
 
     repairReport.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div class="diag-header">
         <div>
-          <h3 style="font-size:18px;">${data.file_name}</h3>
-          <div style="font-size:13px; color:var(--text-muted); margin-top:2px;">Size: ${sizeMb} MB | Container: ${data.format_detected}</div>
+          <div class="diag-filename">${escapeHtml(data.file_name)}</div>
+          <div class="diag-meta">${sizeMb} MB · ${escapeHtml(data.format_detected)}</div>
         </div>
-        <div style="padding:4px 10px; border-radius:6px; font-size:12px; font-weight:700; ${isHealthy ? 'background:rgba(16,185,129,0.2); color:#10b981;' : 'background:rgba(239,68,68,0.2); color:#ef4444;'}">
-          ${isHealthy ? "✓ Healthy" : "⚠ Damaged / Corrupted"}
+        <div class="status-tag ${isHealthy ? "ok" : "bad"}">
+          ${isHealthy ? "Healthy" : "Corrupted"}
         </div>
       </div>
 
       <div>
-        <div style="font-size:13px; color:var(--text-muted); margin-bottom:6px;">Detected Codec Streams:</div>
-        <div>${streamsHtml || "<span style='font-size:12px; color:var(--text-muted);'>No standard stream headers readable</span>"}</div>
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Streams</div>
+        <div>${streamsHtml || "<span style='font-size:12px; color:var(--text-muted);'>No readable stream headers</span>"}</div>
       </div>
 
       ${issuesHtml}
 
-      <div style="display:flex; gap:12px; margin-top:10px;">
-        <button id="exec-fast-repair" class="btn-action" style="background:var(--accent); flex:1; padding:12px; font-size:14px;">
-          ⚡ 1-Click Fast Re-Index & Remux (Lossless)
-        </button>
-        <button id="exec-deep-repair" class="btn-action" style="background:#4b5563; flex:1; padding:12px; font-size:14px;">
-          🛠️ Deep Error-Concealment Transcode
-        </button>
+      <div class="repair-actions">
+        <button id="exec-fast-repair" class="btn-primary" type="button">Fast re-index (lossless)</button>
+        <button id="exec-deep-repair" class="btn-secondary" type="button">Deep transcode</button>
+        <button id="btn-analyze-another" class="btn-secondary" type="button">Choose another file</button>
       </div>
-      <button id="btn-analyze-another" class="btn-action" style="background:transparent; border:1px solid var(--border); margin-top:6px;">
-        ← Analyze Another File
-      </button>
     `;
 
     document.getElementById("btn-analyze-another").addEventListener("click", () => {
       repairReport.style.display = "none";
+      repairProgress.style.display = "none";
       repairDropzone.style.display = "flex";
     });
 
@@ -681,10 +814,10 @@ document.addEventListener("DOMContentLoaded", () => {
   async function executeRepair(filePath, mode) {
     repairProgress.style.display = "block";
     repairProgress.innerHTML = `
-      <div class="diagnostic-card" style="border-color:var(--accent); text-align:center; padding:24px;">
-        <div class="pulse-dot" style="width:12px; height:12px; background:var(--accent); margin:0 auto 10px;"></div>
-        <strong style="font-size:15px;">Repairing video with mode [${mode.toUpperCase()}]...</strong>
-        <p style="font-size:13px; color:var(--text-muted); margin-top:4px;">Rebuilding missing headers, fixing damaged timestamps, and reconstructing stream indexes...</p>
+      <div class="diagnostic-card" style="align-items:center; text-align:center; padding:24px;">
+        <div class="tv-spinner"></div>
+        <div class="diag-filename">Repairing (${escapeHtml(mode)})</div>
+        <div class="state-sub">Rebuilding headers, timestamps, and stream indexes.</div>
       </div>
     `;
 
@@ -697,13 +830,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const data = await res.json();
       if (data.success) {
         repairProgress.innerHTML = `
-          <div class="diagnostic-card" style="border-color:var(--success);">
-            <div style="color:var(--success); font-weight:700; font-size:16px;">✓ Video Repaired Successfully!</div>
-            <div style="font-size:13px; color:var(--text-main); margin-top:6px;">Saved to: <code>${data.output_file}</code></div>
-            <div style="margin-top:14px;">
-              <button id="play-repaired-btn" class="btn-action" style="background:var(--accent); padding:10px 18px; font-size:14px;">
-                ▶ Play Repaired Video in TV
-              </button>
+          <div class="diagnostic-card">
+            <div class="status-tag ok" style="align-self:flex-start;">Repaired</div>
+            <div style="font-size:13px; color:var(--text-secondary);">Saved to <code style="font-family:var(--font-mono); color:var(--text-primary);">${escapeHtml(data.output_file)}</code></div>
+            <div>
+              <button id="play-repaired-btn" class="btn-primary" type="button">Play repaired file</button>
             </div>
           </div>
         `;
@@ -712,10 +843,10 @@ document.addEventListener("DOMContentLoaded", () => {
           playLocalFile(data.output_file);
         });
       } else {
-        repairProgress.innerHTML = `<div class="diagnostic-card" style="border-color:var(--danger); color:var(--danger);">${data.error}</div>`;
+        repairProgress.innerHTML = `<div class="diagnostic-card" style="color:var(--negative);">${escapeHtml(data.error)}</div>`;
       }
     } catch (err) {
-      repairProgress.innerHTML = `<div style="color:var(--danger)">Error: ${err.message}</div>`;
+      repairProgress.innerHTML = `<div class="diagnostic-card" style="color:var(--negative);">Error: ${escapeHtml(err.message)}</div>`;
     }
   }
 
@@ -743,14 +874,15 @@ document.addEventListener("DOMContentLoaded", () => {
         body: JSON.stringify({ url: url || null, raw_content: raw || null })
       });
       const data = await res.json();
-      alert(`Imported ${data.channels_added} new channels!`);
+      showToast(`Imported ${data.channels_added} channels`, "success");
       m3uModal.classList.remove("visible");
       loadChannels();
     } catch (err) {
-      alert(`Error: ${err.message}`);
+      showToast(`Import error: ${err.message}`, "error");
     }
   });
 
   // Initial load
+  loadNetworkInfo();
   loadChannels();
 });

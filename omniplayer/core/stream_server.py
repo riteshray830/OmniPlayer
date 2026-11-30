@@ -40,6 +40,19 @@ class RepairRequest(BaseModel):
     output_path: Optional[str] = None
 
 
+def get_lan_ip() -> str:
+    """Detects the host's active LAN IPv4 address for Smart TV access."""
+    import socket
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+
 @app.get("/api/health")
 def health_check():
     return {
@@ -47,6 +60,30 @@ def health_check():
         "ffmpeg_available": bool(repair_engine.ffmpeg_bin and os.path.isfile(repair_engine.ffmpeg_bin)),
         "ffmpeg_path": repair_engine.ffmpeg_bin
     }
+
+
+@app.get("/api/network")
+def get_network_info(request: Request):
+    """Returns the live LAN URL and port for connecting Smart TVs on the same Wi-Fi."""
+    lan_ip = get_lan_ip()
+    port = request.url.port or int(os.environ.get("OMNIPLAYER_PORT", 8765))
+    return {
+        "lan_ip": lan_ip,
+        "port": port,
+        "lan_url": f"http://{lan_ip}:{port}",
+        "local_url": f"http://127.0.0.1:{port}",
+    }
+
+
+@app.get("/api/network/qr")
+def get_network_qr(request: Request):
+    """Returns an offline-generated SVG QR code for the Smart TV LAN URL."""
+    from .qr_svg import generate_qr_svg
+    lan_ip = get_lan_ip()
+    port = request.url.port or int(os.environ.get("OMNIPLAYER_PORT", 8765))
+    lan_url = f"http://{lan_ip}:{port}"
+    svg = generate_qr_svg(lan_url)
+    return Response(content=svg, media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
 
 @app.post("/api/app/quit")
 def quit_app():

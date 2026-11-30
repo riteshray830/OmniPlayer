@@ -23,7 +23,7 @@ def log(msg):
 
 log("OmniPlayer app.py loaded")
 
-from core.stream_server import app, repair_engine
+from core.stream_server import app, repair_engine, get_lan_ip
 
 # Mount static frontend
 STATIC_DIR = os.path.join(CURRENT_DIR, "static")
@@ -46,17 +46,7 @@ def find_available_port(start_port=8765):
     return start_port
 
 PORT = find_available_port(8765)
-
-def get_lan_ip():
-    import socket
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(('8.8.8.8', 80))
-        ip = s.getsockname()[0]
-        s.close()
-        return ip
-    except Exception:
-        return "127.0.0.1"
+os.environ["OMNIPLAYER_PORT"] = str(PORT)
 
 LOCAL_IP = get_lan_ip()
 URL = f"http://127.0.0.1:{PORT}"

@@ -85,11 +85,42 @@ def get_network_qr(request: Request):
     svg = generate_qr_svg(lan_url)
     return Response(content=svg, media_type="image/svg+xml", headers={"Cache-Control": "no-store"})
 
+_shutdown_lock = None
+_shutdown_timer = None
+
+
+def _cancel_pending_shutdown():
+    global _shutdown_timer
+    if _shutdown_timer is not None:
+        _shutdown_timer.cancel()
+        _shutdown_timer = None
+
+
+@app.post("/api/app/ping")
+def app_ping():
+    """Cancels any pending auto-shutdown (e.g. after a page refresh)."""
+    _cancel_pending_shutdown()
+    return {"status": "alive"}
+
+
+@app.post("/api/app/window-closed")
+def app_window_closed():
+    """Schedules server shutdown shortly after the local app window closes."""
+    import threading
+    global _shutdown_timer
+    _cancel_pending_shutdown()
+    _shutdown_timer = threading.Timer(2.5, lambda: os._exit(0))
+    _shutdown_timer.daemon = True
+    _shutdown_timer.start()
+    return {"success": True, "message": "Shutdown scheduled"}
+
+
 @app.post("/api/app/quit")
 def quit_app():
     """Cleanly terminates the OmniPlayer background server."""
     import time
     import threading
+    _cancel_pending_shutdown()
     def delayed_exit():
         time.sleep(0.4)
         os._exit(0)

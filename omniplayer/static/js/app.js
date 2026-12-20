@@ -883,6 +883,17 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  // Auto-stop local server when the desktop window (127.0.0.1 / localhost) is closed via X
+  const isLocalHost = ["127.0.0.1", "localhost"].includes(window.location.hostname);
+  if (isLocalHost) {
+    fetch("/api/app/ping", { method: "POST" }).catch(() => {});
+    window.addEventListener("pagehide", () => {
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon("/api/app/window-closed");
+      }
+    });
+  }
+
   // Initial load
   loadNetworkInfo();
   loadChannels();

@@ -113,6 +113,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } else if (target === "settings") {
       navSettings.classList.add("active");
       viewSettings.style.display = "block";
+      loadNetworkInfo();
     } else if (target === "repair") {
       navRepair.classList.add("active");
       viewRepair.style.display = "flex";

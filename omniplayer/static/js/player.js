@@ -7,6 +7,9 @@ class VideoEngine {
     this.currentSource = null;
     this.originalUrl = null;
     this.isProxyFallback = false;
+    this._loadTimeoutId = null;
+    this._mediaErrorCount = 0;
+    this._triedDirectFallback = false;
     this.callbacks = {
       onTimeUpdate: null,
       onStateChange: null,
@@ -15,6 +18,36 @@ class VideoEngine {
     };
 
     this._initEvents();
+  }
+
+  _clearLoadTimeout() {
+    if (this._loadTimeoutId) {
+      clearTimeout(this._loadTimeoutId);
+      this._loadTimeoutId = null;
+    }
+  }
+
+  _startLoadTimeout(timeoutMs = 16000) {
+    this._clearLoadTimeout();
+    if (!this.isLive) return;
+    this._loadTimeoutId = setTimeout(() => {
+      this._loadTimeoutId = null;
+      if (this.video.readyState < 2 || this.video.paused) {
+        console.warn("[VideoEngine] Stream load timed out after", timeoutMs, "ms");
+        this._failPlayback("Channel stream timed out or is offline");
+      }
+    }, timeoutMs);
+  }
+
+  _failPlayback(message, raw = null) {
+    this._clearLoadTimeout();
+    if (this.hls) {
+      this.hls.destroy();
+      this.hls = null;
+    }
+    if (this.callbacks.onError) {
+      this.callbacks.onError({ code: 4, message, raw });
+    }
   }
 
   _initEvents() {
@@ -32,9 +65,16 @@ class VideoEngine {
     this.video.addEventListener("pause", () => this._emitState("paused"));
     this.video.addEventListener("ended", () => this._emitState("ended"));
     this.video.addEventListener("waiting", () => this._emitState("buffering"));
-    this.video.addEventListener("playing", () => this._emitState("playing"));
+    this.video.addEventListener("canplay", () => {
+      this._clearLoadTimeout();
+      this._emitState("playing");
+    });
+    this.video.addEventListener("playing", () => {
+      this._clearLoadTimeout();
+      this._emitState("playing");
+    });
 
-    this.video.addEventListener("error", (e) => {
+    this.video.addEventListener("error", () => {
       const err = this.video.error;
       let msg = "Playback error";
       if (err) {
@@ -46,13 +86,13 @@ class VideoEngine {
         }
       }
 
-      // Auto-fallback if error occurred on direct stream
       if (this.isLive && !this.isProxyFallback && this.originalUrl && !this.originalUrl.includes("/api/proxy/live")) {
         console.warn("[VideoEngine] Video element error on direct stream. Retrying via CORS relay proxy...");
         this._retryViaProxy();
         return;
       }
 
+      this._clearLoadTimeout();
       if (this.callbacks.onError) {
         this.callbacks.onError({ code: err ? err.code : 0, message: msg, raw: err });
       }
@@ -77,37 +117,52 @@ class VideoEngine {
   loadSource(url, isLiveHint = false, title = "") {
     this.originalUrl = url;
     this.isProxyFallback = false;
+    this._mediaErrorCount = 0;
+    this._triedDirectFallback = false;
     this.isLive = isLiveHint;
 
     if (this.callbacks.onLiveStatus) {
       this.callbacks.onLiveStatus(this.isLive, title);
     }
 
-    // Try direct source first for maximum speed and zero proxy overhead.
-    // If CORS or network blocking occurs, the engine will automatically switch to relay proxy.
+    if (!url || (!url.startsWith("http://") && !url.startsWith("https://") && !url.startsWith("/"))) {
+      this._failPlayback("Unsupported stream protocol");
+      return;
+    }
+
+    this._startLoadTimeout(16000);
     this._attachHls(url);
   }
 
   _attachHls(url) {
     this.currentSource = url;
 
-    // Clean up existing HLS instance
     if (this.hls) {
       this.hls.destroy();
       this.hls = null;
     }
 
-    const isHls = url.includes(".m3u8") || url.includes("/manifest") || url.includes("hls") || url.includes("/api/proxy/live") || this.isLive;
+    const lower = url.toLowerCase().split("?")[0];
+    const isDirectVideoFile = lower.endsWith(".mp4") || lower.endsWith(".webm") || lower.endsWith(".mkv") || lower.endsWith(".mov");
+    const isHls = !isDirectVideoFile && (
+      lower.includes(".m3u8") ||
+      lower.includes("/manifest") ||
+      lower.includes("hls") ||
+      url.includes("/api/proxy/live") ||
+      this.isLive
+    );
 
     if (isHls && window.Hls && Hls.isSupported()) {
       this.hls = new Hls({
         enableWorker: true,
         lowLatencyMode: true,
         backBufferLength: 90,
-        manifestLoadingTimeOut: 10000,
-        manifestLoadingMaxRetry: 2,
-        levelLoadingTimeOut: 10000,
-        fragLoadingTimeOut: 12000,
+        manifestLoadingTimeOut: 6000,
+        manifestLoadingMaxRetry: 1,
+        levelLoadingTimeOut: 6000,
+        levelLoadingMaxRetry: 1,
+        fragLoadingTimeOut: 8000,
+        fragLoadingMaxRetry: 2,
       });
       this.hls.loadSource(url);
       this.hls.attachMedia(this.video);
@@ -115,56 +170,51 @@ class VideoEngine {
       this.hls.on(Hls.Events.MANIFEST_PARSED, () => {
         const playPromise = this.video.play();
         if (playPromise !== undefined) {
-          playPromise.catch((e) => {
-            console.warn("Autoplay was blocked by browser policy. Retrying muted...", e);
+          playPromise.catch(() => {
             this.video.muted = true;
-            this.video.play().catch((err) => console.error("Muted play failed:", err));
+            this.video.play().catch(() => {});
           });
         }
       });
 
       this.hls.on(Hls.Events.ERROR, (event, data) => {
-        if (data.fatal) {
-          switch (data.type) {
-            case Hls.ErrorTypes.NETWORK_ERROR:
-              console.warn("HLS network error:", data);
-              if (!this.isProxyFallback && this.originalUrl) {
-                this._retryViaProxy();
-              } else if (this.isProxyFallback && this.originalUrl) {
-                // If proxy failed, try direct original URL as fallback
-                console.warn("[VideoEngine] Proxy failed, falling back to direct URL...");
-                this.isProxyFallback = false;
-                const fallbackUrl = this.originalUrl;
-                this.originalUrl = null; // prevent loop
-                this._attachHls(fallbackUrl);
-              } else {
-                this.hls.startLoad();
-              }
-              break;
-            case Hls.ErrorTypes.MEDIA_ERROR:
-              console.warn("HLS media error, recovering...", data);
+        if (!data.fatal) return;
+
+        switch (data.type) {
+          case Hls.ErrorTypes.NETWORK_ERROR:
+            if (!this.isProxyFallback && this.originalUrl) {
+              this._retryViaProxy();
+            } else if (this.isProxyFallback && this.originalUrl && !this._triedDirectFallback) {
+              this._triedDirectFallback = true;
+              this.isProxyFallback = false;
+              this._attachHls(this.originalUrl);
+            } else {
+              this._failPlayback("Channel stream currently unavailable", data);
+            }
+            break;
+
+          case Hls.ErrorTypes.MEDIA_ERROR:
+            this._mediaErrorCount += 1;
+            if (this._mediaErrorCount <= 2) {
               this.hls.recoverMediaError();
-              break;
-            default:
-              console.error("Unrecoverable HLS error:", data);
-              if (!this.isProxyFallback && this.originalUrl) {
-                this._retryViaProxy();
-              } else {
-                this.hls.destroy();
-                if (this.callbacks.onError) {
-                  this.callbacks.onError({ code: 4, message: "Channel stream currently unavailable", raw: data });
-                }
-              }
-              break;
-          }
+            } else {
+              this._failPlayback("Stream media decoding failed", data);
+            }
+            break;
+
+          default:
+            if (!this.isProxyFallback && this.originalUrl) {
+              this._retryViaProxy();
+            } else {
+              this._failPlayback("Channel stream currently unavailable", data);
+            }
+            break;
         }
       });
     } else if (this.video.canPlayType("application/vnd.apple.mpegurl") && isHls) {
-      // Native Safari/iOS HLS
       this.video.src = url;
       this.video.play().catch(() => {});
     } else {
-      // Direct file stream (MP4, WebM, local partial HTTP stream)
       this.video.src = url;
       this.video.play().catch(() => {});
     }

@@ -35,13 +35,15 @@ HOST = "0.0.0.0"
 def find_available_port(start_port=8765):
     import socket
     for p in range(start_port, start_port + 20):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
-            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
             s.bind((HOST, p))
             s.close()
             return p
         except Exception:
+            s.close()
             continue
     return start_port
 

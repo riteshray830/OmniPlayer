@@ -289,13 +289,14 @@ def rewrite_m3u8(content: str, base_url: str, proxy_endpoint: str = "/api/proxy/
         if not stripped:
             continue
         if stripped.startswith("#"):
-            if 'URI="' in stripped:
+            if "URI=" in stripped:
                 def replace_uri(match):
-                    target_url = match.group(1)
+                    quote = match.group(1)
+                    target_url = match.group(2)
                     abs_url = urllib.parse.urljoin(base_url, target_url)
                     encoded = urllib.parse.quote(abs_url, safe='')
-                    return f'URI="{proxy_endpoint}?url={encoded}"'
-                stripped = re.sub(r'URI="([^"]+)"', replace_uri, stripped)
+                    return f'URI={quote}{proxy_endpoint}?url={encoded}{quote}'
+                stripped = re.sub(r'URI=(["\'])([^"\']+)\1', replace_uri, stripped)
             new_lines.append(stripped)
         else:
             abs_url = urllib.parse.urljoin(base_url, stripped)
@@ -350,9 +351,14 @@ async def proxy_live_stream(url: str = Query(...)):
             if resp.status_code >= 400:
                 raise HTTPException(status_code=resp.status_code, detail=f"Remote stream returned HTTP {resp.status_code}")
 
-            # Strictly identify M3U8 text manifests by checking content magic bytes
-            content_sample = resp.content[:128] if resp.content else b""
-            is_m3u8 = b"#EXTM3U" in content_sample or b"#EXT-X-" in content_sample
+            # Strictly identify M3U8 text manifests by checking content magic bytes or content-type
+            content_sample = resp.content[:512] if resp.content else b""
+            resp_ct = resp.headers.get("content-type", "").lower()
+            is_m3u8 = (
+                b"#EXTM3U" in content_sample
+                or b"#EXT-X-" in content_sample
+                or "mpegurl" in resp_ct
+            )
 
             if is_m3u8:
                 try:

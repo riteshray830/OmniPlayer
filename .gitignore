@@ -15,6 +15,12 @@ omniplayer_tv/.idea/
 omniplayer_tv/android/.gradle/
 omniplayer_tv/android/local.properties
 omniplayer_tv/android/app/build/
+omniplayer_mobile/.dart_tool/
+omniplayer_mobile/build/
+omniplayer_mobile/.idea/
+omniplayer_mobile/android/.gradle/
+omniplayer_mobile/android/local.properties
+omniplayer_mobile/android/app/build/
 *.iml
 .flutter-plugins
 .flutter-plugins-dependencies
